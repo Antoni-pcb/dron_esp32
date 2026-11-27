@@ -1,12 +1,13 @@
 #ifndef PWM
 #define PWM
+#include<array>
 
 class PWMController{
 public:
 
 private:
-float* const input_;
-
+const std::array<float, 4>& input_;
+std::array<int, 4> motor_pins_;
 };
 
 #endif
