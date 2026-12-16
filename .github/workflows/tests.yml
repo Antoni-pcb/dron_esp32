@@ -1,6 +1,6 @@
 name: testy
 
-# Uruchamia się przy każdym pushu i każdym pull requeście.
+# Uruchamia się przy każdym pushu (branche i tagi) i każdym pull requeście.
 on:
   push:
   pull_request:
@@ -34,6 +34,11 @@ jobs:
   esp32-build:
     name: Kompilacja firmware (esp32dev)
     runs-on: ubuntu-latest
+    # Firmware budujemy dopiero, gdy testy przeszły.
+    needs: native-tests
+    # Zapis potrzebny do utworzenia release'u.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -53,3 +58,27 @@ jobs:
 
       - name: Kompilacja
         run: pio run -e esp32dev
+
+      # Firmware do pobrania ze strony uruchomienia (zakładka Actions),
+      # przy każdym pushu, także bez tagu.
+      - name: Zapis firmware jako artefakt
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ github.ref_name }}
+          path: |
+            .pio/build/esp32dev/firmware.bin
+            .pio/build/esp32dev/bootloader.bin
+            .pio/build/esp32dev/partitions.bin
+
+      # Tylko dla tagów zaczynających się od "v": tworzy release z plikami firmware.
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "${{ github.ref_name }}"
+          .pio/build/esp32dev/firmware.bin
+          .pio/build/esp32dev/bootloader.bin
+          .pio/build/esp32dev/partitions.bin
+          --title "${{ github.ref_name }}"
+          --generate-notes
