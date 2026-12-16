@@ -45,11 +45,13 @@ void Mixer::steer() {
     float output_min{0.0}, output_max{0.0}, throttle{0.0};
     float range{get_range(output_, output_min, output_max)};
     if(range < 1.0){
+        saturation_ = false;
         throttle = clamp(control_.throttle, -output_min, 1 - output_max);
         for(float& elem : output_){
             elem += throttle;
         }
     } else{
+        saturation_ = true;
         for(float& elem : output_){
             elem /= range;
         }
