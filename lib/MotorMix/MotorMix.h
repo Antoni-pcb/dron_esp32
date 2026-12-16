@@ -1,6 +1,7 @@
 #ifndef MIX
 #define MIX
 #include<array>
+#include<stdexcept>
 
 struct Control{
     const float& yaw;

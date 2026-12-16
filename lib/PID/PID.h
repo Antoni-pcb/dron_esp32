@@ -5,13 +5,15 @@
 class PID{
 public:
     PID(const float& input, float& output, const float& setpoint): 
-        input_{input}, output_{output}, setpoint_{setpoint}, kp_{0.0}, ki_{0.0}, kd_{0.0}, last_error_{0.0}, integral_{0.0}
-        { time_ = micros(); }
+        input_{input}, output_{output}, setpoint_{setpoint}, threshold_{50}, kp_{0.0}, ki_{0.0}, kd_{0.0}, last_error_{0.0}, integral_{0.0}
+        { last_time_ = micros(); }
+    void set_threshold(uint32_t thres){ threshold_ = thres; }
     void set_gains(float kp, float ki, float kd){ kp_ = kp; ki_ = ki; kd_ = kd; }
-    uint32_t get_time() { return time_; }
+    uint32_t get_time() { return last_time_; }
     void compute(const bool saturation=false);
 private:
-    static uint32_t time_;
+    uint32_t last_time_;
+    uint32_t threshold_;
     const float& input_;
     const float& setpoint_;
     float& output_;

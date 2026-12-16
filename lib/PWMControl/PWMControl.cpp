@@ -1,5 +1,11 @@
 #include "PWMControl.h"
 
+float clamp(float x){
+    if(x > 1.0f){ return 1.0f; }
+    else if(x < 0.0f){ return 0.0f; }
+    else{ return x; }
+}
+
 void PWMController::begin(){
     for(Motor& m : motors_){
         m.init_flag = ledcSetup(m.id, FREQ, BITS);
@@ -17,14 +23,8 @@ void PWMController::update(){
     if(armed_){
         for(int i = 0; i < 4; ++i){
             float in = clamp(input_[i]);
-            uint32_t duty = (pow(2, BITS) / (1 / FREQ)) * (1 + in); 
+            uint32_t duty = (pow(2.0f, BITS) / (1.0f / FREQ)) * (1.0f + in); 
             ledcWrite(motors_[i].id, duty);
         }
     }
-}
-
-float clamp(float x){
-    if(x > 1.0f){ return 1.0f; }
-    else if(x < 0.0f){ return 0.0f; }
-    else{ return x; }
 }
