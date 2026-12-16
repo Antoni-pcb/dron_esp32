@@ -29,6 +29,7 @@ void Mixer::begin(float length, float width){
     if( !(length > 0 && width > 0)){
         throw std::invalid_argument("input proper dimensions");
     }
+    if(init_ == true){ return; }
     float m{std::max(length, width)};
     for(float& elem : mix_[PITCH]){ elem *= length / m; }
     for(float& elem : mix_[ROLL]){ elem *= width / m; }
