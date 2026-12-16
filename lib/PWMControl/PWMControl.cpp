@@ -20,11 +20,16 @@ void PWMController::begin(){
 }
 
 void PWMController::update(){
+    if(!ok_){ return; }
     if(armed_){
         for(int i = 0; i < 4; ++i){
             float in = clamp(input_[i]);
-            uint32_t duty = (pow(2.0f, BITS) / (1.0f / FREQ)) * (1.0f + in); 
+            uint32_t duty = multiplier_ * (1.0f + in); 
             ledcWrite(motors_[i].id, duty);
+        }
+    } else{
+        for(const Motor& m : motors_){
+            ledcWrite(m.id, multiplier_ * 1);
         }
     }
 }

@@ -6,7 +6,6 @@
 
 #define FREQ 50
 #define BITS 16
-#define MIN_T 1000
 
 struct Motor{
     int id;
@@ -25,6 +24,7 @@ public:
     void begin();
     void update();
 private:
+    uint32_t multiplier_ = pow(2.0f, BITS) / (1.0f / FREQ) / 1000.0f;
     const std::array<float, 4>& input_;
     std::array<Motor, 4> motors_;
     bool ok_;
