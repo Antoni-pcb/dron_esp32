@@ -1,0 +1,55 @@
+name: testy
+
+# Uruchamia się przy każdym pushu i każdym pull requeście.
+on:
+  push:
+  pull_request:
+
+jobs:
+  native-tests:
+    name: Testy jednostkowe (native)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Pobrane platformy i narzędzia PlatformIO trzymamy w cache,
+      # żeby kolejne uruchomienia nie ściągały wszystkiego od nowa.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Instalacja PlatformIO
+        run: pip install platformio
+
+      - name: Testy
+        run: pio test -e native
+
+  esp32-build:
+    name: Kompilacja firmware (esp32dev)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Instalacja PlatformIO
+        run: pip install platformio
+
+      - name: Kompilacja
+        run: pio run -e esp32dev
