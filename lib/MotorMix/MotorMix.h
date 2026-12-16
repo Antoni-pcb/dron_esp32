@@ -1,6 +1,7 @@
 #ifndef MIX
 #define MIX
 #include<array>
+#include<cmath>
 #include<stdexcept>
 
 struct Control{

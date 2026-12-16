@@ -26,7 +26,7 @@ mix_{{
 }} {}
 
 void Mixer::begin(float length, float width){
-    if( !(length > 0 && width > 0)){
+    if( !(length > 0 && width > 0) || !(std::isfinite(length) && std::isfinite(width))){
         throw std::invalid_argument("input proper dimensions");
     }
     if(init_ == true){ return; }
