@@ -4,8 +4,7 @@
 #include<array>
 #include<sstream>
 
-#define FREQ 50
-#define BITS 16
+static constexpr uint8_t bits = 16;
 
 struct Motor{
     int id;
@@ -15,19 +14,19 @@ struct Motor{
 
 class PWMController{
 public:
-    PWMController(const std::array<float, 4>& in, std::array<int, 4> pins): input_{in}, ok_{false}, armed_{false} {
+    PWMController(const std::array<float, 4>& in, std::array<int, 4> pins): input_{in}, freq_{0}, init_{false}, armed_{false} {
         for(int i = 0; i < 4; ++i){
             motors_[i] = Motor{i, pins[i], false};
         }
     }
-    bool check() { return ok_; }
-    void begin();
+    void begin(uint32_t freq);
     void update();
 private:
-    uint32_t multiplier_ = pow(2.0f, BITS) / (1.0f / FREQ) / 1000.0f;
+    uint32_t freq_;
+    uint32_t multiplier_;
     const std::array<float, 4>& input_;
     std::array<Motor, 4> motors_;
-    bool ok_;
+    bool init_;
     bool armed_;
 };
 

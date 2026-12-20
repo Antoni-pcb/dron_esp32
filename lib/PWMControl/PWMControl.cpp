@@ -6,9 +6,14 @@ float clamp(float x){
     else{ return x; }
 }
 
-void PWMController::begin(){
+void PWMController::begin(uint32_t freq){
+    if(freq < 50 || freq > 1000){
+        throw std::invalid_argument("input proper ESC frequency");
+    }
+    freq_ = freq;
+    multiplier_ = pow(2.0f, bits) / (1.0f / freq_) / 1000.0f;
     for(Motor& m : motors_){
-        m.init_flag = ledcSetup(m.id, FREQ, BITS);
+        m.init_flag = ledcSetup(m.id, freq_, bits);
         if(!m.init_flag){
             std::ostringstream err;
             err << "motor: " << m.id << ", initialization failed";
@@ -16,11 +21,11 @@ void PWMController::begin(){
         }
         ledcAttachPin(m.pin, m.id);
     }
-    ok_ = true;
+    init_ = true;
 }
 
 void PWMController::update(){
-    if(!ok_){ return; }
+    if(!init_){ return; }
     if(armed_){
         for(int i = 0; i < 4; ++i){
             float in = clamp(input_[i]);
@@ -29,7 +34,7 @@ void PWMController::update(){
         }
     } else{
         for(const Motor& m : motors_){
-            ledcWrite(m.id, multiplier_ * 1);
+            ledcWrite(m.id, multiplier_);
         }
     }
 }
