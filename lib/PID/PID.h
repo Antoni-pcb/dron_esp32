@@ -8,7 +8,7 @@
 class PID{
 public:
     PID(const float& input, float& output, const float& setpoint): 
-        input_{input}, output_{output}, setpoint_{setpoint}, cycle_time_{0}, kp_{0.0}, ki_{0.0}, kd_{0.0}, last_error_{0.0}, integral_{0.0}
+        input_{input}, output_{output}, setpoint_{setpoint}, init_{false}, cycle_time_{0}, kp_{0.0}, ki_{0.0}, kd_{0.0}, last_error_{0.0}, integral_{0.0}
         { last_time_ = micros(); }
     void begin(float kp, float ki, float kd, uint32_t f);
     void compute(const bool saturation = false);
