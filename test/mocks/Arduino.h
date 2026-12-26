@@ -22,8 +22,8 @@ inline void advance_micros(uint32_t dt) { now_us += dt; }
 
 // ---------- LEDC ----------
 struct ChannelSetup {
-    double freq = 0;
-    uint8_t bits = 0;
+    double freq;
+    uint8_t bits;
 };
 
 inline std::map<uint8_t, ChannelSetup> ledc_setup;   // kanał -> konfiguracja

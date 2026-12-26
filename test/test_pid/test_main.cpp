@@ -3,9 +3,11 @@
 // Czas pochodzi z atrapy micros() (test/mocks/Arduino.h), więc testy same
 // decydują, ile czasu "minęło" między wywołaniami compute().
 //
-// Założenie o jednostkach: testy zakładają, że PID liczy dt w SEKUNDACH
-// (wtedy Ki i Kd nie zależą od tego, jakim zegarem mierzysz czas).
-// Jeśli świadomie liczysz dt w mikrosekundach, ustaw SECONDS_PER_US = 1.0f.
+// PID konfiguruje się przez begin(kp, ki, kd, f), gdzie f to częstotliwość pracy
+// w Hz (dopuszczalnie 100..1000). compute() liczy tylko wtedy, gdy od ostatniego
+// obliczenia minął co najmniej okres 1/f.
+//
+// Założenie o jednostkach: PID liczy dt w SEKUNDACH.
 
 #include <unity.h>
 #include <Arduino.h>
@@ -13,10 +15,12 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
+#include <stdexcept>
 
-static constexpr float SECONDS_PER_US = 1e-6f;
-static constexpr uint32_t STEP_US = 1000;  // krok pętli: 1 ms
-static constexpr float STEP = STEP_US * SECONDS_PER_US;
+static constexpr uint32_t FREQ_HZ = 1000;            // częstotliwość pracy PID w testach
+static constexpr uint32_t STEP_US = 1000000 / FREQ_HZ;  // krok pętli: 1 ms
+static constexpr float STEP = STEP_US * 1e-6f;          // ten sam krok w sekundach
 static constexpr float EPS = 1e-4f;
 
 static float input, output, setpoint;
@@ -29,11 +33,76 @@ void setUp() {
 
 void tearDown() {}
 
+// ---------- begin() ----------
+
+static void check_begin_rejected(float kp, float ki, float kd, uint32_t f, const char* msg) {
+    PID pid(input, output, setpoint);
+    bool threw = false;
+    try {
+        pid.begin(kp, ki, kd, f);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    TEST_ASSERT_TRUE_MESSAGE(threw, msg);
+}
+
+void test_begin_rejects_negative_gain() {
+    check_begin_rejected(-1.0f, 0.0f, 0.0f, FREQ_HZ, "przyjeto ujemne kp");
+    check_begin_rejected(0.0f, -1.0f, 0.0f, FREQ_HZ, "przyjeto ujemne ki");
+    check_begin_rejected(0.0f, 0.0f, -1.0f, FREQ_HZ, "przyjeto ujemne kd");
+}
+
+void test_begin_rejects_non_finite_gain() {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    check_begin_rejected(nan, 0.0f, 0.0f, FREQ_HZ, "przyjeto NaN jako kp");
+    check_begin_rejected(0.0f, inf, 0.0f, FREQ_HZ, "przyjeto nieskonczonosc jako ki");
+}
+
+void test_begin_rejects_frequency_out_of_range() {
+    check_begin_rejected(1.0f, 0.0f, 0.0f, 99, "przyjeto f ponizej 100 Hz");
+    check_begin_rejected(1.0f, 0.0f, 0.0f, 1001, "przyjeto f powyzej 1000 Hz");
+    check_begin_rejected(1.0f, 0.0f, 0.0f, 0, "przyjeto f = 0");
+}
+
+void test_begin_accepts_frequency_limits() {
+    PID pid(input, output, setpoint);
+    pid.begin(1.0f, 0.0f, 0.0f, 100);
+    pid.begin(1.0f, 0.0f, 0.0f, 1000);
+    TEST_PASS();
+}
+
+void test_compute_before_begin_does_nothing() {
+    PID pid(input, output, setpoint);
+    output = 123.0f;  // znacznik: compute() nie powinno tego nadpisać
+    setpoint = 1.0f;
+    mock::advance_micros(STEP_US);
+    pid.compute();
+    TEST_ASSERT_EQUAL_FLOAT(123.0f, output);
+}
+
+// ---------- częstotliwość pracy ----------
+
+void test_compute_skipped_before_cycle_time() {
+    PID pid(input, output, setpoint);
+    pid.begin(1.0f, 0.0f, 0.0f, 500);  // okres 2000 us
+    output = 123.0f;
+    setpoint = 1.0f;
+
+    mock::advance_micros(1000);  // pół okresu: jeszcze nie liczymy
+    pid.compute();
+    TEST_ASSERT_EQUAL_FLOAT(123.0f, output);
+
+    mock::advance_micros(1000);  // pełny okres: liczymy
+    pid.compute();
+    TEST_ASSERT_FLOAT_WITHIN(EPS, 1.0f, output);
+}
+
 // ---------- człon P ----------
 
 void test_p_only_output_is_kp_times_error() {
     PID pid(input, output, setpoint);
-    pid.set_gains(2.0f, 0.0f, 0.0f);
+    pid.begin(2.0f, 0.0f, 0.0f, FREQ_HZ);
     setpoint = 1.0f;
     input = 0.25f;
     mock::advance_micros(STEP_US);
@@ -43,7 +112,7 @@ void test_p_only_output_is_kp_times_error() {
 
 void test_p_sign_follows_error() {
     PID pid(input, output, setpoint);
-    pid.set_gains(1.0f, 0.0f, 0.0f);
+    pid.begin(1.0f, 0.0f, 0.0f, FREQ_HZ);
     setpoint = 0.0f;
     input = 0.5f;  // jesteśmy powyżej zadanej -> wyjście ujemne
     mock::advance_micros(STEP_US);
@@ -56,7 +125,7 @@ void test_p_sign_follows_error() {
 // Przy stałym błędzie całka rośnie liniowo: każdy krok dodaje ki * error * dt.
 void test_i_grows_linearly_with_constant_error() {
     PID pid(input, output, setpoint);
-    pid.set_gains(0.0f, 1.0f, 0.0f);
+    pid.begin(0.0f, 1.0f, 0.0f, FREQ_HZ);
     setpoint = 1.0f;
 
     float previous = 0.0f;
@@ -73,7 +142,7 @@ void test_i_grows_linearly_with_constant_error() {
 
 void test_saturation_freezes_integral() {
     PID pid(input, output, setpoint);
-    pid.set_gains(0.0f, 1.0f, 0.0f);
+    pid.begin(0.0f, 1.0f, 0.0f, FREQ_HZ);
     setpoint = 1.0f;
     for (int i = 0; i < 3; ++i) {
         mock::advance_micros(STEP_US);
@@ -91,7 +160,7 @@ void test_saturation_freezes_integral() {
 
 void test_d_zero_when_error_constant() {
     PID pid(input, output, setpoint);
-    pid.set_gains(0.0f, 0.0f, 1.0f);
+    pid.begin(0.0f, 0.0f, 1.0f, FREQ_HZ);
     setpoint = 1.0f;
     mock::advance_micros(STEP_US);
     pid.compute();
@@ -102,7 +171,7 @@ void test_d_zero_when_error_constant() {
 
 void test_d_reacts_to_error_change() {
     PID pid(input, output, setpoint);
-    pid.set_gains(0.0f, 0.0f, 1.0f);
+    pid.begin(0.0f, 0.0f, 1.0f, FREQ_HZ);
     mock::advance_micros(STEP_US);
     pid.compute();  // błąd 0
     setpoint = 1.0f;
@@ -117,7 +186,7 @@ void test_d_reacts_to_error_change() {
 // compute() wołane bez upływu czasu (dt = 0) nie może dać NaN ani nieskończoności.
 void test_output_finite_when_no_time_passed() {
     PID pid(input, output, setpoint);
-    pid.set_gains(1.0f, 1.0f, 1.0f);
+    pid.begin(1.0f, 1.0f, 1.0f, FREQ_HZ);
     setpoint = 1.0f;
     pid.compute();
     TEST_ASSERT_FLOAT_IS_DETERMINATE(output);
@@ -127,7 +196,7 @@ void test_output_finite_when_no_time_passed() {
 void test_dt_correct_across_micros_overflow() {
     mock::set_micros(UINT32_MAX - 2500);  // przepełnienie wypadnie w 3. kroku
     PID pid(input, output, setpoint);
-    pid.set_gains(0.0f, 1.0f, 0.0f);
+    pid.begin(0.0f, 1.0f, 0.0f, FREQ_HZ);
     setpoint = 1.0f;
     float previous = 0.0f;
     for (int step = 1; step <= 5; ++step) {
@@ -148,8 +217,8 @@ void test_two_controllers_in_same_loop_see_same_dt() {
     float in_b = 0.0f, out_b = 0.0f, set_b = 1.0f;
     PID a(in_a, out_a, set_a);
     PID b(in_b, out_b, set_b);
-    a.set_gains(0.0f, 1.0f, 0.0f);
-    b.set_gains(0.0f, 1.0f, 0.0f);
+    a.begin(0.0f, 1.0f, 0.0f, FREQ_HZ);
+    b.begin(0.0f, 1.0f, 0.0f, FREQ_HZ);
     for (int i = 0; i < 3; ++i) {
         mock::advance_micros(STEP_US);
         a.compute();
@@ -161,6 +230,12 @@ void test_two_controllers_in_same_loop_see_same_dt() {
 
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_begin_rejects_negative_gain);
+    RUN_TEST(test_begin_rejects_non_finite_gain);
+    RUN_TEST(test_begin_rejects_frequency_out_of_range);
+    RUN_TEST(test_begin_accepts_frequency_limits);
+    RUN_TEST(test_compute_before_begin_does_nothing);
+    RUN_TEST(test_compute_skipped_before_cycle_time);
     RUN_TEST(test_p_only_output_is_kp_times_error);
     RUN_TEST(test_p_sign_follows_error);
     RUN_TEST(test_i_grows_linearly_with_constant_error);
