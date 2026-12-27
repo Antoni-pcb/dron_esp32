@@ -5,6 +5,8 @@
 #include<sstream>
 
 static constexpr uint8_t bits = 16;
+static constexpr uint8_t min_us = 1000;
+static constexpr uint8_t max_us = 2000;
 
 struct Motor{
     int id;

@@ -11,7 +11,7 @@ void PWMController::begin(uint32_t freq){
         throw std::invalid_argument("input proper ESC frequency");
     }
     freq_ = freq;
-    multiplier_ = pow(2.0f, bits) / (1.0f / freq_) / 1000.0f;
+    multiplier_ = pow(2.0f, bits) / (1.0f / freq_) * (min_us / 1e+06);
     for(Motor& m : motors_){
         m.init_flag = ledcSetup(m.id, freq_, bits);
         if(!m.init_flag){
@@ -29,7 +29,7 @@ void PWMController::update(){
     if(armed_){
         for(int i = 0; i < 4; ++i){
             float in = clamp(input_[i]);
-            uint32_t duty = multiplier_ * (1.0f + in); 
+            uint32_t duty = multiplier_ * (min_us + in * (max_us - min_us)); 
             ledcWrite(motors_[i].id, duty);
         }
     } else{
