@@ -30,7 +30,7 @@ private:
     const std::array<float, 4>& input_;
     std::array<Motor, 4> motors_;
     bool init_;
-    bool armed_;
+    const bool& armed_;
 };
 
 #endif
