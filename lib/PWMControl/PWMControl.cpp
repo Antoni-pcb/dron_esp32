@@ -7,7 +7,7 @@ float clamp(float x){
 }
 
 void PWMController::begin(uint32_t freq){
-    if(freq < 50 || freq * (min_us + min_gap_us) >= 1e+06){
+    if(freq < 50 || freq * (max_us + min_gap_us) >= 1e+06){
         throw std::invalid_argument("input proper ESC frequency");
     }
     freq_ = freq;
