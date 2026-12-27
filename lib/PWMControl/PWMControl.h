@@ -17,7 +17,7 @@ struct Motor{
 
 class PWMController{
 public:
-    PWMController(const std::array<float, 4>& in, std::array<int, 4> pins): input_{in}, freq_{0}, init_{false}, armed_{false} {
+    PWMController(const std::array<float, 4>& in, std::array<int, 4> pins, const bool& armed): input_{in}, freq_{0}, init_{false}, armed_{armed} {
         for(int i = 0; i < 4; ++i){
             motors_[i] = Motor{i, pins[i], false};
         }
