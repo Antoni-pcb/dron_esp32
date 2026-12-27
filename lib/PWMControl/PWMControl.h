@@ -3,6 +3,7 @@
 #include<Arduino.h>
 #include<array>
 #include<sstream>
+#include<cmath>
 
 static constexpr uint8_t bits = 16;
 static constexpr uint16_t min_us = 1000;
@@ -25,8 +26,9 @@ public:
     void begin(uint32_t freq);
     void update();
 private:
+    bool input_ok();
     uint32_t freq_;
-    uint32_t multiplier_;
+    float multiplier_;
     const std::array<float, 4>& input_;
     std::array<Motor, 4> motors_;
     bool init_;
